@@ -81,21 +81,18 @@ differences between churned and retained customers using
 Matplotlib and Seaborn visualizations.
 
 ### Section 5: Feature Engineering
-Created an Inactivity_Score engineered feature that
-combines inactivity months and contact frequency into a
-single behavioral signal. This feature became one of the
-top predictors of churn.
+Created three features: Transaction_Intensity, Credit_Utilization and Inactivity_Score (months inactive divided by months on book). 
+Transaction_Intensity ranked 5th in the final feature importance chart. 
+Inactivity_Score ranked 10th, so it supports the picture but does not drive it.
 
 ### Section 6: Customer Segmentation with K-Means
 Applied K-Means clustering to segment customers into
 distinct behavioral groups. Used the Elbow Method to
 determine the optimal number of clusters.
+The clusters describe customer behavior. They are not used as model inputs.
 
 ### Section 7: Churn Prediction Modeling
-Built three classification models: Logistic Regression
-as a baseline, Random Forest and Gradient Boosting.
-Evaluated all three using AUC-ROC, chosen specifically
-because accuracy is misleading on imbalanced datasets.
+Built three classification models: Logistic Regression as a baseline, Random Forest and Gradient Boosting. Scaling sits inside a scikit-learn Pipeline. I split the data first with a stratified 80/20 split, then ran 5-fold stratified cross-validation on the training set. I report cross-validation and test AUC-ROC, chosen because accuracy is misleading on imbalanced data.
 
 ### Section 8: Feature Importance Analysis
 Extracted and visualized feature importance from the
@@ -116,29 +113,17 @@ This imbalance makes accuracy an unreliable metric and
 AUC-ROC the correct evaluation choice.
 
 **Finding 2: Churned customers show clear behavioral signals**
-Customers who churned had significantly fewer transactions,
-higher inactivity months, lower credit utilization and more
-frequent contact with the bank compared to retained customers.
-The behavioral divergence is detectable before churn occurs.
+On average, churned customers made 45 transactions versus 69, had 2.7 inactive months versus 2.3, used 16% of their credit limit versus 30%, and contacted the bank 3.0 times versus 2.4. These differences are large enough for a model to separate the two groups.
 
 **Finding 3: High contact frequency is a warning signal**
 Customers who churned contacted the bank more often than
-those who stayed. More contacts did not mean more loyalty.
-It meant more dissatisfaction.
+those who stayed. 
 
-**Finding 4: Credit utilization drops before departure**
-Churned customers stopped using their cards before they
-officially closed their accounts. Declining utilization
-is an early warning signal the bank can act on.
+**Finding 4: Low credit utilization goes with churn**
+Churned customers used far less of their credit. Their average utilization was 0.16 versus 0.30 for retained customers. The dataset is a single snapshot, so it cannot show when the drop began.
 
-**Finding 5: The fraud detection connection**
-The behavioral features that predict churn are identical
-to early warning signals used in financial fraud detection.
-Inactivity, declining transactions and high contact
-frequency appear in both churn models and financial crime
-detection systems. This is not a coincidence. Both churn
-and fraudulent behavior manifest as deviation from normal
-account activity patterns.
+**Finding 5: A possible link to fraud detection**
+Inactivity and falling transaction activity are also signals used in fraud monitoring. This project has no fraud labels, so it does not test that link. It is the research direction I want to pursue next.
 
 ---
 
