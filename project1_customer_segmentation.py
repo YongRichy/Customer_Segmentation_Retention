@@ -40,7 +40,8 @@ import plotly.express as px
 from sklearn.preprocessing import StandardScaler, LabelEncoder
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score
+from sklearn.pipeline import Pipeline
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (classification_report, confusion_matrix, roc_auc_score, roc_curve, ConfusionMatrixDisplay)
@@ -195,13 +196,11 @@ segment_profile
 
 # Name the segments based on their profiles
 segment_names = {
-    0: 'Low-Value Inactive',
-    1: 'High-Value Active',
-    2: 'Mid-Value At-Risk',
+    0: 'High-Value Transactors',
+    1: 'Low-Value At-Risk',
+    2: 'Credit-Reliant Stable',
     3: 'New Low-Engagement'
 }
-# Note: reassign these names after reviewing your actual segment_profile output
-# The names above are illustrative.
 df_encoded['Segment_Name'] = df_encoded['Segment'].map(segment_names)
 
 # Churn rate by segment
@@ -219,41 +218,40 @@ plt.show()
 
 """SECTION 6: Churn Prediction Model"""
 
-# Define features and target
 feature_cols = ['Customer_Age', 'Gender', 'Dependent_count', 'Education_Level',
-              'Marital_Status', 'Income_Category', 'Card_Category',
-              'Months_on_book', 'Total_Relationship_Count', 'Months_Inactive_12_mon',
-              'Contacts_Count_12_mon', 'Credit_Limit', 'Total_Revolving_Bal',
-              'Avg_Open_To_Buy', 'Total_Amt_Chng_Q4_Q1', 'Total_Trans_Amt',
-              'Total_Trans_Ct', 'Total_Ct_Chng_Q4_Q1', 'Avg_Utilization_Ratio',
-              'Transaction_Intensity', 'Credit_Utilization', 'Inactivity_Score', 'Segment'
-              ]
-X = df_encoded[feature_cols]
+                'Marital_Status', 'Income_Category', 'Card_Category',
+                'Months_on_book', 'Total_Relationship_Count', 'Months_Inactive_12_mon',
+                'Contacts_Count_12_mon', 'Credit_Limit', 'Total_Revolving_Bal',
+                'Avg_Open_To_Buy', 'Total_Amt_Chng_Q4_Q1', 'Total_Trans_Amt',
+                'Total_Trans_Ct', 'Total_Ct_Chng_Q4_Q1', 'Avg_Utilization_Ratio',
+                'Transaction_Intensity', 'Credit_Utilization', 'Inactivity_Score', 'Segment']
+model_features = [c for c in feature_cols if c != 'Segment']
+X = df_encoded[model_features]
 y = df_encoded['Churn']
 
-# Train-test split (80/20)
 X_train, X_test, y_train, y_test = train_test_split(
-   X, y, test_size=0.2, random_state=42, stratify=y)
+    X, y, test_size=0.2, random_state=42, stratify=y)
 
-print("Training size:", X_train.shape)
-print("Testing size:", X_test.shape)
-print("Churn rate in training set:", round(y_train.mean() * 100, 2), "%")
+def make_pipe(model):
+    return Pipeline([('scaler', StandardScaler()), ('model', model)])
 
-# Train three models and compare
-models = {
-    'Logistic Regression': LogisticRegression(random_state=42, max_iter=1000),
-    'Random Forest': RandomForestClassifier(n_estimators=100, random_state=42),
-    'Gradient Boosting': GradientBoostingClassifier(n_estimators=100, random_state=42)
+pipes = {
+    'Logistic Regression': make_pipe(LogisticRegression(random_state=42, max_iter=1000)),
+    'Random Forest': make_pipe(RandomForestClassifier(n_estimators=100, random_state=42)),
+    'Gradient Boosting': make_pipe(GradientBoostingClassifier(n_estimators=100, random_state=42)),
 }
+
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 results = {}
 
-for name, model in models.items():
-    model.fit(X_train, y_train)
-    y_pred = model.predict(X_test)
-    y_prob = model.predict_proba(X_test)[:, 1]
+for name, pipe in pipes.items():
+    cv_auc = cross_val_score(pipe, X_train, y_train, cv=cv, scoring='roc_auc')
+    pipe.fit(X_train, y_train)
+    y_pred = pipe.predict(X_test)
+    y_prob = pipe.predict_proba(X_test)[:, 1]
     auc = roc_auc_score(y_test, y_prob)
-    results[name] = {'model' : model, 'auc': auc, 'y_pred': y_pred, 'y_prob': y_prob}
-    print(f"{name} - AUC: {round(auc, 4)}")
+    results[name] = {'model': pipe, 'auc': auc, 'y_pred': y_pred, 'y_prob': y_prob}
+    print(f"{name}: CV {cv_auc.mean():.3f} +/- {cv_auc.std():.3f} | Test {auc:.3f}")
 
 import matplotlib.pyplot as plt
 
@@ -298,12 +296,13 @@ plt.savefig('confusion_matrix_rf.png', dpi=150)
 plt.show()
 
 # Feature importance
-importances = pd.Series(best_model.feature_importances_, index=feature_cols)
+best_model = results['Random Forest']['model'].named_steps['model']
+importances = pd.Series(best_model.feature_importances_, index=model_features)
 top_features = importances.sort_values(ascending=False).head(12)
 
 plt.figure(figsize=(10, 6))
 top_features.plot(kind='barh', color='yellow')
-plt.title('Top 12 Feature Driving Churn', fontsize=16)
+plt.title('Features', fontsize=16)
 plt.xlabel('Importance Score')
 plt.ylabel('Feature')
 plt.gca().invert_yaxis()
@@ -378,14 +377,13 @@ priority[['CLV', 'Churn_Probability', 'Risk_Category', 'Segment_Name']].head(10)
 | New Low-Engagement | Medium | Low | Onboarding improvement, early engagement |
 
 ### Model Results
-- Best Model: Random Forest
-- AUC Score: 0.987
-- The top churn predictors are transaction count changes, inactivity months, and contact frequency
+- Best Model: Random Forest (CV AUC 0.990, Test AUC 0.987)
+- The top churn predictors are total transaction amount, total transaction count, and the change in transaction count from Q1 to Q4
 
 ### Fraud Detection Link
 The same inactivity and transaction behavior features that predict churn are used in fraud detection models. Customers showing sudden inactivity combined with high contact frequency match early fraud indicators in financical crime literature.
 
 ### Estimated Business Impact
 - Retaining 10% of high-risk, high-CLV customers could recover significant annual revenue
-- Early identification (90 days ahead) gives thr retention team actionable lead time
+- Early identification (90 days ahead) gives the retention team actionable lead time
 """
