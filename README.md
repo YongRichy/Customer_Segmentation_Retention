@@ -144,7 +144,7 @@ the Elbow Method:
 ## Model Performance
 
 | Model | CV AUC (5-fold) | Test AUC |
-|---|---|
+|---|---|---|
 | Logistic Regression | 0.935 +/- 0.005 |0.931 |
 | Random Forest | 0.990 +/- 0.002 |0.987 |
 | Gradient Boosting | 0.990 +/- 0.002 |0.988 |
