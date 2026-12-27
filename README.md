@@ -132,22 +132,22 @@ Inactivity and falling transaction activity are also signals used in fraud monit
 Using K-Means clustering with 4 clusters determined by
 the Elbow Method:
 
-| Segment | Profile | Churn Risk | Action |
+| Segment | Churn rate | Profile | Action |
 |---|---|---|---|
-| High-Value Active | High transactions, low inactivity | Low | Loyalty rewards |
-| Mid-Value At-Risk | Moderate spending, rising inactivity | High | Immediate outreach |
-| Low-Value Inactive | Low transactions, high inactivity | High | Low-cost automation |
-| New Low-Engagement | Short tenure, low frequency | Uncertain | Onboarding nudges |
+| High-Value Transactors | 15.0% | Highest spend, only 2.2 products | Cross-sell to deepen the tie |
+| Low-Value At-Risk | 21.7% | Lowest spend, highest churn | Low-cost reactivation |
+| Credit-Reliant Stable | 7.9% | High credit utilization, lowest churn | Maintain, offer limit increases |
+| New Low-Engagement | 15.7% | Shorest tenure, most inactive | Onboarding nudges |
 
 ---
 
 ## Model Performance
 
-| Model | AUC-ROC Score |
+| Model | CV AUC (5-fold) | Test AUC |
 |---|---|
-| Logistic Regression | 0.914 |
-| Random Forest | 0.987 |
-| Gradient Boosting | 0.988 |
+| Logistic Regression | 0.935 +/- 0.005 |0.931 |
+| Random Forest | 0.990 +/- 0.002 |0.987 |
+| Gradient Boosting | 0.990 +/- 0.002 |0.988 |
 
 **Why AUC-ROC?**
 A model that predicts every customer stays would achieve
@@ -164,11 +164,11 @@ the time.
 
 Based on Random Forest feature importance:
 
-1. Total_Trans_Ct: transaction count over 12 months
-2. Total_Trans_Amt: total transaction amount
-3. Months_Inactive_12_mon: months of account inactivity
-4. Contacts_Count_12_mon: bank contact frequency
-5. Inactivity_Score: engineered behavioral signal
+1. Total_Trans_Amt: total transaction amount
+2. Total_Trans_Ct: transaction count over 12 months
+3. Total_Ct_Chng_Q4_Q1: Change in transaction count from Q1 to Q4
+4. Total_Revolving_Bal: revolving balance
+5. Transaction_Intensity: engineered feature, average per transaction
 
 ---
 
@@ -181,9 +181,7 @@ and customer lifetime value:
 These are the customers worth spending money to keep.
 Assign relationship managers, offer personalised
 incentives and contact them before they disengage further.
-The model identified a high-risk segment where churn
-probability exceeded 70%. These customers need immediate
-attention.
+In the test set, the model flagged 48 customers with a churn probability of 70% or more and above-median CLV. Their average churn probability was 83% and their average CLV was 1,875 
 
 **Tier 2: Low CLV and High Churn Risk**
 Deploy low-cost automated campaigns. Email sequences,
